@@ -153,13 +153,21 @@ source .venv/bin/activate
 
 ### 2.4 Installer les dépendances Python
 
-Le dépôt ne contient pas actuellement de fichier `requirements.txt`. Les dépendances ci-dessous correspondent aux bibliothèques importées par le code de l'application :
+Le projet dispose de deux fichiers de dépendances Python afin de distinguer les besoins globaux du dépôt de ceux nécessaires à l'exécution de l'application.
+
+- **`requirements.txt`** : regroupe les dépendances nécessaires à l'ensemble du projet.
+- **`requirements_app.txt`** : contient uniquement les dépendances nécessaires au fonctionnement de l'API Flask et de l'interface Streamlit.
+
+Pour installer les dépendances nécessaires à l'utilisation de l'application, exécutez :
 
 ```bash
-pip install Flask Flask-SQLAlchemy Flask-JWT-Extended python-dotenv
-pip install langchain langchain-ollama
-pip install streamlit requests
-pip install pytest
+pip install -r requirements_app.txt
+```
+
+Pour installer l'ensemble des dépendances du projet, utilisez :
+
+```bash
+pip install -r requirements.txt
 ```
 
 Il est recommandé de figer les versions une fois l'environnement validé :
