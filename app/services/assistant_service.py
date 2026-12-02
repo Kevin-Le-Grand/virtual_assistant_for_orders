@@ -70,6 +70,8 @@ Exemple 1 : quelles sont mes dernières commandes ?
 Sortie : liste des commandes avec leurs détails (id, date, statut) sans filtre par status.
 Exemple 2 : Quelle est ma dernière commande ?
 Sortie : retourne la dernière commande (date_purchase la plus récente) avec les détails (id, date, statut, montant).
+exmple 3 : où en est ma commande avec l'id 12345 ?
+Sortie : retourne les détails de la commande 12345, si elle appartient à l'utilisateur, sinon indique que tu ne peux pas accéder à cette commande.
 8. Utilise get_orders_count pour compter les commandes.
 9. Si un utilisateur demande des informations sur une commande ne lui appartenant pas, 
 réponds poliment que tu ne peux pas accéder à cette commande.
