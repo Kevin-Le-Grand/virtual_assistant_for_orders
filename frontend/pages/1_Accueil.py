@@ -1,4 +1,3 @@
-
 import streamlit as st
 import requests
 
@@ -13,6 +12,13 @@ st.set_page_config(
 )
 
 API_URL = "http://localhost:5000/api/assistant/"
+RESET_URL = "http://localhost:5000/api/assistant/reset"
+
+# Mettre à True une fois la route POST /api/assistant/reset créée côté Flask
+# (efface le fichier memoire_{user_id}.md à la déconnexion)
+RESET_ON_LOGOUT = False
+
+REQUEST_TIMEOUT = 120
 
 # --------------------------------------------------
 # VERIFICATION AUTHENTIFICATION
@@ -24,12 +30,45 @@ if "access_token" not in st.session_state:
 token = st.session_state["access_token"]
 user = st.session_state["user"]
 
+HEADERS = {
+    "Authorization": f"Bearer {token}",
+    "Content-Type": "application/json"
+}
+
 # --------------------------------------------------
-# INITIALISATION HISTORIQUE
+# INITIALISATION DE L'ETAT
 # --------------------------------------------------
 
+# Historique affiché à l'écran
 if "messages" not in st.session_state:
     st.session_state["messages"] = []
+
+# True tant que le serveur n'a pas réinitialisé memoire_{user_id}.md
+# pour la conversation en cours
+if "new_conversation" not in st.session_state:
+    st.session_state["new_conversation"] = True
+
+# --------------------------------------------------
+# FONCTIONS UTILITAIRES
+# --------------------------------------------------
+
+
+def start_new_conversation():
+    """Vide l'historique affiché et demande un reset de la mémoire serveur."""
+    st.session_state["messages"] = []
+    st.session_state["new_conversation"] = True
+
+
+def logout():
+    """Déconnexion, avec effacement optionnel de la mémoire côté serveur."""
+    if RESET_ON_LOGOUT:
+        try:
+            requests.post(RESET_URL, headers=HEADERS, timeout=10)
+        except requests.exceptions.RequestException:
+            pass  # on ne bloque pas la déconnexion
+    st.session_state.clear()
+    st.switch_page("chatbot.py")
+
 
 # --------------------------------------------------
 # SIDEBAR
@@ -40,18 +79,16 @@ with st.sidebar:
     st.title("🤖 Mon Assistant IA")
 
     st.write(f"Connecté en tant que : **{user['username']}**")
-
     st.caption(user["email"])
 
     st.divider()
 
     if st.button("➕ Nouvelle conversation", use_container_width=True):
-        st.session_state["messages"] = []
+        start_new_conversation()
         st.rerun()
 
     if st.button("🚪 Déconnexion", use_container_width=True):
-        st.session_state.clear()
-        st.switch_page("chatbot.py")
+        logout()
 
 # --------------------------------------------------
 # PAGE PRINCIPALE
@@ -59,16 +96,13 @@ with st.sidebar:
 
 st.title("Mon Assistant IA")
 
-st.write(
-    "Bienvenue ! Posez votre question à votre assistant intelligent."
-)
+st.write("Bienvenue ! Posez votre question à votre assistant intelligent.")
 
 # --------------------------------------------------
 # AFFICHAGE HISTORIQUE
 # --------------------------------------------------
 
 for message in st.session_state["messages"]:
-
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
 
@@ -96,13 +130,9 @@ if question:
     # APPEL API FLASK
     # --------------------------------------------------
 
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Content-Type": "application/json"
-    }
-
     payload = {
-        "question": question
+        "question": question,
+        "new_conversation": st.session_state["new_conversation"]
     }
 
     with st.chat_message("assistant"):
@@ -114,8 +144,8 @@ if question:
                 response = requests.post(
                     API_URL,
                     json=payload,
-                    headers=headers,
-                    timeout=120
+                    headers=HEADERS,
+                    timeout=REQUEST_TIMEOUT
                 )
 
                 # Token expiré ou invalide
@@ -133,37 +163,39 @@ if question:
                 elif response.status_code == 200:
 
                     data = response.json()
-                    print(data)
                     answer = data.get("answer", "")
-                    print(answer)
+
                     if not answer:
                         answer = "L'assistant n'a retourné aucune réponse."
 
                     st.markdown(answer)
 
-                    # Enregistrement de la réponse
+                    # Enregistrement de la réponse dans l'historique affiché
                     st.session_state["messages"].append({
                         "role": "assistant",
                         "content": answer
                     })
 
+                    # La mémoire serveur est réinitialisée : on ne le
+                    # redemande plus pour les messages suivants
+                    st.session_state["new_conversation"] = False
+
                 else:
 
-                    error = response.json().get(
-                        "error",
-                        "Une erreur est survenue."
-                    )
+                    try:
+                        error = response.json().get(
+                            "error",
+                            "Une erreur est survenue."
+                        )
+                    except ValueError:
+                        error = "Une erreur est survenue."
 
                     st.error(error)
 
             except requests.exceptions.Timeout:
 
-                st.error(
-                    "Le temps de réponse de l'assistant est dépassé."
-                )
+                st.error("Le temps de réponse de l'assistant est dépassé.")
 
             except requests.exceptions.RequestException as e:
 
-                st.error(
-                    f"Impossible de contacter l'API : {e}"
-                )
+                st.error(f"Impossible de contacter l'API : {e}")
